@@ -1,83 +1,37 @@
-# TogetherList: Family lists, together
+# TogetherList V4 beta – upgrade guide
 
-A mobile-friendly, static web app for shared groceries, shopping, errands, tasks, movies, and series. Built to host on **GitHub Pages** with **Firebase Authentication + Cloud Firestore** providing private family access and live updates.
+## Before changing anything
+Keep your existing Firebase project, GitHub repository and firebase-config.js. Export your current lists from Settings (each person must export their own private data). Save the old Firestore rules and V3 files. The shared /lists and /items and private /privateUsers/{uid}/lists and /items paths are unchanged.
 
-## Features in this version
+If your existing account is Google-only, BEFORE deploying V4 sign in to V3 in Edge and use Settings > Set / change password to link a password, then verify email/password sign-in works. Enable Email/Password in Firebase Authentication > Sign-in method first. Do not delete your old account or create another account with a different email; private data is linked to its UID. If you already deployed V4, restore V3 temporarily to link the password. Existing password users can use Forgot password.
 
-- Create, rename, and delete multiple lists; five suggested starter lists (groceries, home shopping, personal shopping, movies and series, family tasks).
-- Add items quickly or open the full form to enter quantity, units, store, due date/time, priority, assignee, notes, and watchlist details (movie/series, platform, season/episode, optional link).
-- Check off purchased/completed items. They instantly leave the active list. Use **Show completed** to see or restore them. An immediate **Undo** is also offered.
-- Search and filter items by priority, upcoming dates, and overdue status. Overview shows summaries and the nearest deadlines.
-- Multiple family members share the same data using Google sign-in and Cloud Firestore's live listeners.
-- An extra refresh occurs at **9:00 AM and 9:00 PM in the viewer's local time** when the page is running. Opening or returning to the app gets current data. Browsers cannot run a static page's JavaScript at 9 or 21 when the page is fully closed.
-- Demo mode automatically works without any cloud setup. **Demo is saved only to that browser/device**, with an obvious demo indicator. Cross-tab changes are picked up locally.
-- Responsive layout, add-to-home-screen manifest, export-to-JSON backup.
+## One-time administrator bootstrap
+1. Firebase Authentication > Sign-in method: enable Email/Password (not Email link). Keep Google enabled during migration; V4 has no Google login button.
+2. Firestore Database > Data > Start collection. Collection ID: familyMembers. Document ID: your actual existing authentication email in lowercase (NOT auto-ID). Add fields exactly as follows:
+   - email (string): same lowercase email
+   - name (string): your preferred name
+   - role (string): admin
+   - enabled (boolean): true
+   - status (string): invited
+   Save. The app sets status active and uid after verified sign-in. Do not type the password in Firestore.
+3. Before switching rules, add a document in familyMembers for EVERY previously approved member who should retain access. Same fields, role member, enabled boolean true, status invited. Existing Firebase accounts are retained. Use exact lowercased emails as IDs. Do not put this information into GitHub.
+4. Firestore > Rules: paste the entire included firestore.rules and Publish. This replaces the hardcoded family allowlist. If you have unrelated custom rules in the project, merge carefully instead of overwriting. Do not use test mode. If validation fails, keep your old rules and stop. Test rules before relying on privacy.
+5. GitHub: replace index.html, app.js, styles.css, README.md. Keep your working firebase-config.js. Do not commit actual email lists or admin secrets. Wait for Pages deployment and reload. Existing Firebase authorised domain stays the same.
+6. Sign in with your email and password. If asked to verify, click Send verification email, follow link, then return and click I have verified my email / retry access. Settings > Family management should appear for the administrator. If not, check document ID and field types. Do not delete accounts to troubleshoot.
 
-## Part A: Try it before configuring Firebase
+## Inviting members
+Settings > Family management > enter name and email, choose Member or Administrator, then Approve & create invitation. Click Copy invitation next to the approved member and paste into WhatsApp, SMS, email or other channel. The link opens the registration form; email is stated in the message rather than embedded in the URL. They choose a password (12+ characters) and verify their email. Existing accounts should sign in or reset their password rather than register again. Invited status becomes Active on verified access. Revoke and Restore control database access; revoking does not delete the authentication account or previously downloaded information. You cannot revoke yourself in the UI or rules. Another administrator can revoke you; appoint only trusted admins. Firebase project owner can repair access via console. Roles are chosen at invitation; changing existing roles requires Firebase console in this beta.
 
-**Easy option:** If you received `TogetherList_Interactive_Preview.html` with this ZIP, just double-click it. This standalone preview needs no server. It is local demo mode only, not connected to your family. The HTML preview is a separate convenience file and does not need to be uploaded to GitHub.
+The app does not precheck email approval before creating Firebase Authentication accounts, to avoid exposing the allowlist to anonymous users. An unapproved or unverified account cannot access family documents. Admins can remove unwanted authentication accounts in the console. All approved members can see the member directory, including invitees' names, email addresses and roles. The directory supplies assignment suggestions; previous free-text assignments still work. Members can change their authentication display name; the directory name is the administrator's invitation label.
 
+Optional contact link: add adminContact: "a-public-contact@example.com" to the existing exported firebaseConfig object, with the required comma. This email will be publicly visible in the website source, so only use an address intended for publication. Otherwise the login page simply tells users to contact the administrator.
 
-Serve the unzipped folder from a local development server, e.g. `python -m http.server 8000`, then open `http://localhost:8000/`. You can also upload the files to a GitHub Pages repository to preview them. Until the Firebase configuration is completed, the app runs in **local demo mode**, and other people will NOT see your changes.
+## Test before family rollout
+- Administrator signs in on Safari without Google OAuth; invite a second account. Verify email and activate; verify status changes. Test password reset.
+- Create a shared grocery item and calendar event; confirm both accounts see updates. Assign a task using the email suggestion; verify My tasks.
+- Create a private list and item; second account and unauthorised accounts must not be able to read them, including direct Firestore requests. Verify unverified accounts cannot read shared data. Test non-admin attempts to write familyMembers, and revoked member access. Test in Firebase emulator or Rules Playground with representative authentication claims.
+- Confirm previous shared lists and UID-specific private lists still appear. Recurring grocery items return seven days after purchase when the app next checks; 9am/9pm refresh runs while open and catches up on return. Football feed is unofficial and may fail. Dates and times are local to each device.
+- Preview is local only, uses fictional member data and cannot verify real authentication or privacy. Do not share real email addresses in preview.
 
-## Part B: Set up your private Firebase data store
-
-These instructions must be done once by the family organiser.
-
-1. Visit https://console.firebase.google.com/ and create a Firebase project for your family.
-2. In **Build > Authentication > Sign-in method**, enable **Google** as a sign-in provider. Follow Firebase's instructions if it requests a project support email.
-3. In **Build > Firestore Database**, create a Cloud Firestore database. Choose a location close to most family members. **Do not leave the database in unrestricted/test-mode rules**: set the secure rules in step 5 before adding real information.
-4. Under **Project settings > General > Your apps**, create a **Web app** and copy its `firebaseConfig` values. Edit `firebase-config.js` and replace `apiKey`, `authDomain`, `projectId`, and `appId` with your real web app values. Some projects provide extra fields, which can be included if required. The Firebase web API key is a public client identifier, **not a private admin key**. Never include a service-account JSON file, private key, or credentials in this repository.
-5. Open **Firestore Database > Rules**. Copy everything from `firestore.rules` and replace the **example emails** (`your-email@gmail.com`, `family-member@gmail.com`) with the exact Google addresses you and your family will use. Publish the rules in **Firebase Console**. **Do not commit your real family email addresses to a public GitHub repository**; leave the placeholder examples in the committed `.rules` file. Using an allowlist plus an `email_verified` check means only those approved Google sign-ins may access `/lists` and `/items`.
-6. **Authentication > Settings > Authorized domains**: add the hostname that serves your app, e.g. `YOUR-GITHUB-USERNAME.github.io` (without `https://` or the repository path). If you use a custom domain later, add it too. A site on localhost may also need `localhost` listed for local tests.
-7. Reload the hosted app, sign in with one of the allowlisted Google accounts, then select **Create starter lists** or create custom lists. Other approved family members sign in to the same link and see the same lists.
-
-**Important**: A publicly accessible GitHub Pages site is not itself private. The backend is private because of its Firebase Authentication and *published Firestore security rules*. Do not put sensitive secrets, patient/medical information, passwords, or private documents into lists. Family members on the allowlist can currently see, edit, and delete all family lists.
-
-## Part C: Publish the app on GitHub Pages
-
-1. Create a repository, for example `togetherlist`. A public repository is easiest for free GitHub Pages hosting; avoid putting personal/private information into code.
-2. Upload the **contents** of this folder at the **root** of the repository (`index.html`, `app.js`, `styles.css`, `firebase-config.js`, `icon.svg`, `manifest.webmanifest`, `.nojekyll`, `firestore.rules`, `README.md`). Do not upload the ZIP as the only file.
-3. On GitHub, open **Settings > Pages > Build and deployment**. Choose **Deploy from a branch**, branch `main`, folder `/(root)`, then **Save**.
-4. Your link should appear in Pages once deployment succeeds. It will usually look like `https://YOUR-USERNAME.github.io/togetherlist/`.
-5. Add `YOUR-USERNAME.github.io` as an authorised Firebase Authentication domain (Part B), and share the link only with approved family members.
-6. On phones, open the link in a browser. The website is responsive and browsers may offer **Add to Home Screen** for convenient access.
-
-## How synchronisation works
-
-- **Real time:** Firebase Firestore `onSnapshot()` listens for changes to lists and items, and pushes them to every open, connected client.
-- **Additional checks at 9 AM and 9 PM:** the page calls server fetches in each device's local timezone while that page remains active. Background tabs can delay timers; a resumed tab checks again.
-- **When closed:** nothing is running on the phone, but Firestore retains the changes. Opening the site again fetches them. No server-side scheduled process is needed.
-- **Demo mode:** no family sync. `localStorage` only. Moving the files to GitHub does not make demo data shared.
-- **Offline:** the app does not promise persistent offline edits. Use it with internet access for reliable sharing.
-
-## Editing family membership
-
-To add a new person, copy their **Google account email** into the allowlist in **Firebase Console > Firestore Database > Rules**, then **Publish** again. To remove someone, remove their email and publish; access ends when rules are enforced. Revoke individual access when appropriate. The browser's local cache could still contain already viewed content, so do not treat this as a guarantee of secure deletion from a family member's device.
-
-## Files
-
-| File | Purpose |
-| --- | --- |
-| `index.html` | App structure and forms |
-| `styles.css` | Mobile-first visual design |
-| `app.js` | Interactions, demo store, Firebase live sync |
-| `firebase-config.js` | Your public Firebase web app settings |
-| `firestore.rules` | Example secure family allowlist rules, copy into Firebase Console |
-| `manifest.webmanifest`, `icon.svg` | Home-screen appearance |
-| `.nojekyll` | GitHub Pages static asset handling |
-
-## Current scope and potential future additions
-
-The app supports one shared family space, not separate independent households. Each signed-in family member has equal permission to change shared data. Version 2 does **not** include push notifications, automated reminders when the site is closed, image attachments, barcode scanning, product pricing, recurring task generation, managed invitations inside the app, or offline conflict resolution. Those could be added in a later build with additional Firebase features.
-
-## Technical notes
-
-- Pure HTML/CSS/JavaScript with modular Firebase Web SDK v11.10.0 from Google's CDN.
-- Firestore collections: `/lists/{listId}`, `/items/{itemId}`. All family data belongs to one Firebase project.
-- Date and time are entered as local calendar values. Families across different timezones should agree which local time a deadline refers to; this version does not enforce a shared household timezone.
-- If Google sign-in reports `auth/unauthorized-domain`, check Firebase Authentication authorised domains. If Firestore reports `permission-denied`, confirm the account's email matches the allowlist and the rules were published.
-- No hosting or cloud project was created automatically. You control Firebase settings, the allowed emails, hosting, and billing. Firebase may have free usage quotas and charges depending on the plan, usage and current service terms.
-
-## V2 dashboard and football
-Saturday and Sunday show shopping first; weekdays show dated priorities. My tasks matches the signed-in Google email (preferred) or exact display name in Assigned to. In demo mode use Change demo name. This is a personal filter, not private storage: approved family members can still see all assignments. Existing families can create a Family tasks list manually. Football uses the unofficial ESPN public scoreboard endpoint for Scottish Premiership, Premier League and Champions League, checks on opening (six-hour cache), on manual refresh and at the scheduled checks while open. Browser/network restrictions or upstream changes may prevent loading. No paid sports API or secret key is used. Cached fixtures are marked if a request fails. No fixture data is written into Firestore.
+## Costs and limitations
+Firebase Spark and GitHub Pages remain suitable within free quotas. Firestore rule lookups can count toward reads. No paid API, server-side registration hook or automatic invitation mail. Firebase handles email verification and password reset. No background refresh while app is closed. Private lists are inaccessible to other ordinary app accounts, not to Firebase project administrators. This is beta: JavaScript syntax and ZIP integrity checked; live auth, rules and multi-device testing are required.
