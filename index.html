@@ -8,8 +8,8 @@
   <title>TogetherList | Our family's little organiser</title>
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="stylesheet" href="styles.css">
-  <script type="module" src="app.js"></script>
+  <link rel="stylesheet" href="styles.css?v=5">
+  <script type="module" src="app.js?v=5"></script>
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -43,7 +43,7 @@
     <div id="shopping-fields" class="field-group"><div class="two-cols"><label class="field"><span>Quantity</span><input id="item-quantity" placeholder="e.g. 2" maxlength="32"></label><label class="field"><span>Unit</span><select id="item-unit"><option value="">No unit</option><option>pcs</option><option>kg</option><option>g</option><option>lb</option><option>L</option><option>ml</option><option>packs</option><option>boxes</option><option>bottles</option></select></label></div><label class="field"><span>Store (optional)</span><input id="item-store" type="text" placeholder="e.g. Costco" maxlength="100"></label></div>
     <label class="field" id="recurring-field"><span><input type="checkbox" id="item-recurring"> Repeat weekly after purchase</span></label><div id="media-fields" class="field-group hidden"><div class="two-cols"><label class="field"><span>Watch type</span><select id="item-media-type"><option value="Movie">Movie</option><option value="Series">TV series</option></select></label><label class="field"><span>Where to watch</span><input id="item-platform" placeholder="Netflix, Hulu, Cinema…" maxlength="80"></label></div><div class="two-cols"><label class="field"><span>Season (if applicable)</span><input id="item-season" type="number" min="1" max="999" placeholder="1"></label><label class="field"><span>Episode (if applicable)</span><input id="item-episode" type="number" min="1" max="9999" placeholder="1"></label></div><label class="field"><span>Link (optional)</span><input id="item-url" type="url" placeholder="https://…" maxlength="1000"></label></div>
     <div class="two-cols"><label class="field"><span>Due date (optional)</span><input id="item-due-date" type="date"></label><label class="field"><span>Time (optional)</span><input id="item-due-time" type="time"></label></div>
-    <div class="two-cols"><label class="field"><span>Priority</span><select id="item-priority"><option value="normal">Normal</option><option value="high">Important</option><option value="low">Whenever</option></select></label><label class="field"><span>Assigned to (optional)</span><input id="item-assignee" list="family-options" type="text" placeholder="Family member email or name" maxlength="80"></label></div>
+    <label class="field"><span>Reminder (requires date and time)</span><select id="item-reminder"><option value="">No reminder</option><option value="0">At the event time</option><option value="10">10 minutes before</option><option value="30">30 minutes before</option><option value="60">1 hour before</option><option value="1440">1 day before</option></select></label><div class="two-cols"><label class="field"><span>Priority</span><select id="item-priority"><option value="normal">Normal</option><option value="high">Important</option><option value="low">Whenever</option></select></label><label class="field"><span>Assigned to (optional)</span><select id="item-assignee"><option value="">Anyone / unassigned</option></select></label></div>
     <label class="field"><span>Notes (optional)</span><textarea id="item-notes" maxlength="800" rows="3" placeholder="Anything useful to remember…"></textarea></label>
   </div><footer class="modal-footer"><button class="button button-ghost" type="button" data-close="item-dialog">Cancel</button><button class="button button-primary" id="save-item" type="submit">Save item</button></footer></form></dialog>
 
